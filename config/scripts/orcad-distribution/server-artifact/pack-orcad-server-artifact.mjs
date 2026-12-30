@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import {
   chmodSync,
   copyFileSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -51,6 +52,8 @@ import { isDirectInvocation } from '../../tool-invocation/script-entry-detection
 const root = resolve(import.meta.dirname, '../../../..')
 const SLOT_DIR = 'orcad'
 const LAUNCHER = 'bin/orca-ide'
+// Where a server looks for the files it installs on its SSH hosts (orcad-artifact-materializer.ts).
+const HOST_TEMPLATE_DIR = 'resources/orcad-template'
 
 /** Published name without the libc suffix: only glibc slots are published. */
 export function orcaServerArtifactName(target) {
@@ -122,6 +125,13 @@ function stageSlot(templateDir, target, slotDir, expectedRuntime = null) {
     ? orcadStandaloneTemplateCommonFilenames([])
     : orcadTemplateCommonFilenames([])
   const commonFiles = [...new Set([...common, ...mobileWebAssets])]
+  const hostTemplateDir = join(slotDir, ...HOST_TEMPLATE_DIR.split('/'))
+  // Hard links: the archive stores each file once.
+  const addToHostTemplate = (filename, templateFilename = filename) => {
+    const destination = join(hostTemplateDir, ...templateFilename.split('/'))
+    mkdirSync(dirname(destination), { recursive: true })
+    linkSync(join(slotDir, ...filename.split('/')), destination)
+  }
   for (const filename of commonFiles) {
     const expected = manifest.commonSha256[filename]
     if (!expected) {
@@ -133,6 +143,7 @@ function stageSlot(templateDir, target, slotDir, expectedRuntime = null) {
       expected,
       isOrcadExecutableArtifact(filename)
     )
+    addToHostTemplate(filename)
   }
   const targetFilenames = standalone
     ? orcadStandaloneTemplateTargetFilenames(target)
@@ -148,6 +159,7 @@ function stageSlot(templateDir, target, slotDir, expectedRuntime = null) {
       expected,
       isOrcadExecutableArtifact(filename)
     )
+    addToHostTemplate(filename, `${ORCAD_TEMPLATE_TARGETS_DIR}/${target}/${filename}`)
   }
   // Templates omit this optional driver unless their build asks for it.
   const { browserName = null, browserSha256 } = targetManifest
@@ -158,7 +170,12 @@ function stageSlot(templateDir, target, slotDir, expectedRuntime = null) {
       browserSha256,
       true
     )
+    addToHostTemplate(browserName, `${ORCAD_TEMPLATE_TARGETS_DIR}/${target}/${browserName}`)
   }
+  writeFileSync(
+    join(hostTemplateDir, ORCAD_TEMPLATE_MANIFEST_FILENAME),
+    JSON.stringify({ ...manifest, targets: { [target]: targetManifest } })
+  )
   const version = computeOrcadFullVersion(slotDir, {
     target,
     agentBrowserFilename: browserName,
