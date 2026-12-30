@@ -6,6 +6,7 @@ import {
 } from '../../bots/shared-with-me/server-shared-bot-hosts'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RuntimeConstructionDependencies } from '../../runtime/construction/runtime-construction-dependencies'
+import type { HeadlessHostPhones } from './orcad-server-notifications'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import {
   NO_SHARED_HOSTS,
@@ -32,7 +33,8 @@ export function createOrcadPairedEnvironmentOptions(
     rpc: Pick<
       OrcaRuntimeRpcServer,
       'pairedDeviceName' | 'pairedDeviceTypist' | 'setMobileDesktopRelayHosts'
-    >
+    >,
+    phones: HeadlessHostPhones
   ) => () => void
 } {
   let rpc: Pick<OrcaRuntimeRpcServer, 'pairedDeviceName' | 'pairedDeviceTypist'> | null = null
@@ -51,7 +53,7 @@ export function createOrcadPairedEnvironmentOptions(
       getPairedDeviceAccount: (pairedDeviceId, connectionClaim) =>
         rpc?.pairedDeviceTypist(pairedDeviceId, connectionClaim) ?? null
     },
-    bindRpc: (server) => {
+    bindRpc: (server, phones) => {
       rpc = server
       if (!relayPhonesToSavedServers) {
         return () => {}
@@ -65,7 +67,7 @@ export function createOrcadPairedEnvironmentOptions(
           if (unbound) {
             return
           }
-          const relayHosts = createOrcadRelayHosts(getAppEnvironment().getPath('userData'))
+          const relayHosts = createOrcadRelayHosts(getAppEnvironment().getPath('userData'), phones)
           server.setMobileDesktopRelayHosts(relayHosts.hosts)
           unbind = () => {
             server.setMobileDesktopRelayHosts(null)

@@ -16,6 +16,7 @@ import { encodePairingOffer, parsePairingCode } from '#shared/remote-runtime/pai
 import { addWslHostEnvironment } from '#shared/remote-runtime/host-store/runtime-environment-wsl-host-store'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { STATUS_METHODS } from '../../runtime/rpc/methods/host-management/status'
+import { NOTIFICATION_METHODS } from '../../runtime/rpc/methods/notifications/notifications'
 import { PAIRING_METHODS } from '../../runtime/rpc/methods/pairing/pairing'
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { connectPhone } from '../../runtime/mobile-desktop-relay/mobile-desktop-relay-phone.test-fixture'
@@ -25,6 +26,7 @@ import {
 } from '../../runtime/environments/connections/runtime-environment-request-connections'
 import { createPairedServerRelayHosts } from '../../runtime/environments/mobile-relay/paired-server-relay-hosts'
 import { createOrcadRelayHosts } from './orcad-relay-hosts'
+import type { HeadlessHostPhones } from './orcad-server-notifications'
 import { WslHostPhoneGate } from '../../wsl/host-lifecycle/wsl-host-phone-reach'
 import { setWslHostPhoneGate } from '../../wsl/host-lifecycle/wsl-host-service-instance'
 import { syncDelegatedPhoneGrants } from '../../runtime/mobile-desktop-relay/delegated-phone-grants'
@@ -56,7 +58,7 @@ describe('a headless hub relays its phones to the servers it saved', () => {
     const server = new OrcaRuntimeRpcServer({
       runtime: new OrcaRuntimeService(),
       userDataPath,
-      methods: [...STATUS_METHODS, ...PAIRING_METHODS],
+      methods: [...STATUS_METHODS, ...PAIRING_METHODS, ...NOTIFICATION_METHODS],
       enableWebSocket: true,
       wsPort
     })
@@ -65,7 +67,7 @@ describe('a headless hub relays its phones to the servers it saved', () => {
     return server
   }
 
-  async function startHub() {
+  async function startHub(phones?: HeadlessHostPhones) {
     const server = await startServer()
     const hub = await startServer()
     const offer = server.createPairingOffer({ address: '127.0.0.1', name: 'Hub', scope: 'runtime' })
@@ -90,7 +92,7 @@ describe('a headless hub relays its phones to the servers it saved', () => {
       }),
       record: { kind: 'wsl', distro: 'Ubuntu', localPort: 41000, remotePort: 6768 }
     })
-    const relayHosts = createOrcadRelayHosts(registry)
+    const relayHosts = createOrcadRelayHosts(registry, phones)
     cleanups.push(relayHosts.stop, () => closeRemoteRuntimeRequestConnection(saved.id))
     hub.setMobileDesktopRelayHosts(relayHosts.hosts)
     cleanups.push(() => hub.setMobileDesktopRelayHosts(null))
@@ -120,6 +122,36 @@ describe('a headless hub relays its phones to the servers it saved', () => {
     )
     // Nor does the hub keep the removed pairing verified and connected.
     await vi.waitFor(() => expect(getRuntimeEnvironmentStatusSnapshot(environmentId)).toBeNull())
+  })
+
+  it('tells its phones once about each alert, also one raised while the connection was down', async () => {
+    const told: string[] = []
+    const { server, environmentId } = await startHub({
+      notifications: {
+        dispatch: (event) =>
+          void (
+            event.type === 'notification' && told.push(`${event.executionHost} ${event.title}`)
+          ),
+        dismiss: () => {}
+      },
+      readNotificationSettings: () => undefined
+    })
+    const alerts = server['parts'].dispatcher['runtime'].parts.events.mobileNotifications
+    const raise = (title: string) =>
+      alerts.dispatch({ type: 'notification', source: 'agent-task-complete', title, body: '' })
+    const listening = () =>
+      vi.waitFor(() => expect(alerts['listeners'].size).toBe(1), { timeout: 15_000 })
+    await listening()
+    raise('live')
+    await vi.waitFor(() => expect(told).toHaveLength(1))
+
+    server.getMobileSocketWiring()?.closeSockets(() => true)
+    await vi.waitFor(() => expect(alerts['listeners'].size).toBe(0))
+    raise('missed')
+    await listening()
+    raise('after')
+    await vi.waitFor(() => expect(told).toHaveLength(3), { timeout: 5_000 })
+    expect(told).toEqual(['live', 'missed', 'after'].map((t) => `runtime:${environmentId} ${t}`))
   })
 
   it('relays no paired desktop/web client to a server that is not a shared SSH host', async () => {

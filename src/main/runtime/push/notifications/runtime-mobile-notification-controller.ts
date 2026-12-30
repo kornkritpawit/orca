@@ -256,6 +256,11 @@ export class RuntimeMobileNotificationController {
     return this.replay.epoch
   }
 
+  /** Where a stream that starts now begins, so its reader can later ask for what it missed. */
+  getPosition(): { epoch: string; seq: number } {
+    return { epoch: this.replay.epoch, seq: this.replay.position }
+  }
+
   /** What was announced and nothing has retired yet; survives a restart. */
   liveDeliveries = () => this.dismissalStore?.liveDeliveries() ?? []
 

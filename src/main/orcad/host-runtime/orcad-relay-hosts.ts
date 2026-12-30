@@ -17,6 +17,7 @@ import type { RuntimeHostStatusOwner } from '#shared/remote-runtime/host-status/
 import { findRelayableEnvironment } from '../../runtime/environments/mobile-relay/relayable-runtime-environments'
 import { withExactEnvironmentLookups } from '#shared/remote-runtime/host-store/runtime-environment-exact-lookups'
 import { sshTargetIdSharedWithClients } from '../../ssh/targets/ssh-client-sharing'
+import { OrcadServerNotifications, type HeadlessHostPhones } from './orcad-server-notifications'
 import { getActiveTeamCapabilities } from '../../orca-profiles/cloud-auth/active-team-capabilities'
 
 const FIRST_RETRY_MS = 1_000
@@ -24,10 +25,15 @@ const MAX_RETRY_MS = 60_000
 
 /** A headless host relays its paired phones to the servers it saved with `orca environment add`.
  *  Never to a WSL host: that belongs to the desktop that runs the distro. */
-export function createOrcadRelayHosts(userDataPath: string): {
+export function createOrcadRelayHosts(
+  userDataPath: string,
+  /** Its own phones, told what happens on those servers too. */
+  phones?: HeadlessHostPhones
+): {
   hosts: MobileDesktopRelayHosts
   stop: () => void
 } {
+  const notifications = phones && new OrcadServerNotifications(userDataPath, phones)
   const servers = createPairedServerRelayHosts({
     userDataPath,
     listRelayable: async () =>
@@ -49,17 +55,22 @@ export function createOrcadRelayHosts(userDataPath: string): {
     readSavedIds: () => readSavedRuntimeEnvironmentIds(userDataPath, { requireStoreFile: false }),
     onCatalogChanged: servers.onCatalogChanged,
     retire: (environmentId) => {
+      notifications?.pause(environmentId)
       for (const listener of retirementListeners) {
         listener(environmentId)
       }
     },
     added: async (environment, stillListed) => {
       if (isRelayableServer(environment)) {
+        notifications?.follow(environment.id)
         await activateRelayStatusOwner(userDataPath, environment.id, () => live && stillListed())
       }
     },
     // Its status owner and sockets would otherwise keep the removed pairing verified and connected.
-    removed: closeRemoteRuntimeRequestConnection
+    removed: (environmentId) => {
+      notifications?.forget(environmentId)
+      closeRemoteRuntimeRequestConnection(environmentId)
+    }
   })
   return {
     hosts: {
@@ -103,6 +114,7 @@ export function createOrcadRelayHosts(userDataPath: string): {
     stop: () => {
       live = false
       watch.stop()
+      notifications?.stop()
     }
   }
 }
