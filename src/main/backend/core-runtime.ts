@@ -42,7 +42,8 @@ export type BackendCoreHost = {
     agentHookServer: AgentHookServer,
     registerCleanup: (cleanup: BackendServiceCleanup) => void
   ): void
-  startDesktopSsh?(runtime: OrcaRuntimeService, store: Store): Promise<void>
+  /** Starts the SSH owner; what it returns closes its connections when this host stops. */
+  startSsh?(runtime: OrcaRuntimeService, store: Store): Promise<(() => Promise<void>) | null | void>
   prepareCliLauncher(): Promise<void>
   prepareSecrets(userDataPath: string): Promise<void>
   prepareFirstRunEducation?(
@@ -60,6 +61,8 @@ export type BackendCoreHost = {
     store: Store,
     services: BackendExposedCoreServices
   ): void
+  /** orcad only: its paired phones reach the servers it saved; any other host relays none. */
+  relayPhonesToSavedServers?: boolean
 }
 
 export async function startBackendCore(host: BackendCoreHost): Promise<OrcadHandle> {

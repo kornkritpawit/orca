@@ -15,6 +15,8 @@ import {
   wakeIdleStoppedWslHost,
   type ManagedRuntimeCallPreparation
 } from '../managed-orcad/runtime-environment-managed-tunnel'
+import { resolveExactEnvironment } from '../catalog/runtime-environment-exact-id'
+import { bindExactEnvironmentLookups } from '#shared/remote-runtime/host-store/runtime-environment-exact-lookups'
 import type * as Rpc from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { withRuntimeUnreachableHint } from './runtime-environment-unreachable-hint'
 import { enqueueRuntimeCall } from './runtime-environment-call-queue'
@@ -151,6 +153,7 @@ async function callPairedRuntimeEnvironmentInner({
     })
   }
   const rawParams = prepareSharedHostOutboundParams(selector, method, params)
+  const exactId = options?.preparation?.exactId
   if (method === 'status.get' && !options?.observeOnly) {
     let statusOptions = options
     // Why: the status probe dials on its own, so a no-start caller's WSL host is checked first.
@@ -159,7 +162,7 @@ async function callPairedRuntimeEnvironmentInner({
       await requireWslHostWithoutStart(userDataPath, selector, preparation)
       statusOptions = rest
     }
-    const environment = await resolveEnvironment(userDataPath, selector)
+    const environment = await resolveExactEnvironment(userDataPath, selector, exactId)
     if (options?.wake) {
       await wakeIdleStoppedWslHost(environment.id)
     } else {
@@ -185,19 +188,19 @@ async function callPairedRuntimeEnvironmentInner({
         userDataPath,
         selector,
         timeoutMs,
-        { ...statusOptions, expectedEnvironmentPairingRevision },
+        { ...statusOptions, expectedEnvironmentPairingRevision, exactId },
         expectedEnvironmentPairingRevision === undefined
       )
     )
   }
-  const environment = await resolveEnvironment(userDataPath, selector)
+  const environment = await resolveExactEnvironment(userDataPath, selector, exactId)
   // Connect failures reject; retain the dispatched endpoint for hints because queued re-pairing can change it.
   let endpoint = getPreferredPairedRuntimeConnection(environment).endpoint
   try {
     return await enqueueRuntimeCall(
       environment.id,
       method,
-      () =>
+      bindExactEnvironmentLookups(() =>
         resumeAfterIdleStop(async () => {
           if (options?.observeOnly) {
             const current = await resolveEnvironment(userDataPath, environment.id)
@@ -318,7 +321,8 @@ async function callPairedRuntimeEnvironmentInner({
               responseTimeoutMs: options?.responseTimeoutMs,
               expectedPairingRevision: expected.pairingRevision,
               expectedRuntimeId: expected.runtimeId,
-              envelope: sharedControlEnvelope
+              envelope: sharedControlEnvelope,
+              exactId
             })
           }
           // One-shot startup/control RPCs keep repo hydration independent of stale terminal-control sockets.
@@ -336,7 +340,8 @@ async function callPairedRuntimeEnvironmentInner({
           )
           markEnvironmentUsedFromResponse(userDataPath, currentEnvironment.id, response)
           return response
-        }, options?.wake === true),
+        }, options?.wake === true)
+      ),
       options?.signal,
       rawParams,
       options?.chatImage

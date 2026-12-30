@@ -231,7 +231,8 @@ export async function activateBackendRuntime(
   const { createOrcadPairedEnvironmentOptions } =
     await import('../orcad/host-runtime/orcad-paired-environment-options')
   const pairedEnvironments = createOrcadPairedEnvironmentOptions(
-    host.desktopProfile ? null : { userDataPath: runtimeUserDataPath, store: profileStore }
+    host.desktopProfile ? null : { userDataPath: runtimeUserDataPath, store: profileStore },
+    host.relayPhonesToSavedServers
   )
   // A headless host runs its connectors and automations from startup.
   await (await import('../runtime/construction/bot-subsystems-slot')).loadBotSubsystems()
@@ -350,13 +351,14 @@ export async function activateBackendRuntime(
 
   const bindHost = resolveOrcadBindHost(host.options.bind)
   const rpc = createOrcadRuntimeRpcServer(runtime, runtimeUserDataPath, host.options, bindHost)
-  pairedEnvironments.bindRpc(rpc)
+  registerCleanup(pairedEnvironments.bindRpc(rpc))
   runtime.parts.tabs.setAgentSenderPeerKey(() => rpc.getE2EEPublicKey())
   // Stop RPC before cleanup can tear down writers and runtime state.
   registerCleanup(() => rpc.stop())
   clearRuntimeMetadataAtStop(runtimeUserDataPath, runtime.parts.host.getRuntimeId())
-  if (host.startDesktopSsh) {
-    await host.startDesktopSsh(runtime, profileStore)
+  const stopSsh = await host.startSsh?.(runtime, profileStore)
+  if (stopSsh) {
+    registerCleanup(stopSsh)
   }
   if (host.hasSavedTabWindows) {
     runtime.parts.window.windowOwnership.expectInitialRestore()

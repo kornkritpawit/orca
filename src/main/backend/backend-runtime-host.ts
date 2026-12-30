@@ -203,7 +203,7 @@ export async function startDesktopBackendRuntimeHost(args: {
         : {}),
       installDesktopAgentStatusPublisher: (runtime, agentHookServer, registerCleanup) =>
         installBackendAgentStatusPublisher({ runtime, agentHookServer, hostSend, registerCleanup }),
-      startDesktopSsh: (runtime, store) =>
+      startSsh: (runtime, store) =>
         startBackendSsh({
           onLaunchHoldsReady: () =>
             publishBackendSshHolds(
