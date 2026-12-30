@@ -12,14 +12,11 @@ import {
   getRuntimeEnvironmentStatusOwner
 } from './connections/runtime-environment-request-connections'
 import { createSavedRuntimeEnvironmentStatusActivator } from './status/runtime-environment-status-activation'
-import { setRefusedPairingHandlers } from './pairing/runtime-environment-pairing-refusal-registry'
-import { setManagedOrcadPairingRepairedListener } from '../../managed-server/lifecycle/orcad-managed-pairing-repaired-listener'
-import { forgetManagedOrcadAutomaticFailures } from '../../managed-server/lifecycle/orcad-managed-loaded-state'
 import {
   advanceRuntimeEnvironmentTransportGeneration,
   onRuntimeEnvironmentTransportGenerationRetired
 } from './connections/runtime-environment-transport-generation'
-import { setSharedControlSshTunnelPreparation } from './connections/runtime-environment-shared-control-policy'
+import { installManagedServerRecovery } from './managed-orcad/managed-server-recovery'
 import { retireStateOfRemovedEnvironments } from './catalog/removed-runtime-environment-state'
 import { answersTeammateViewHere } from './teammate-view/teammate-view-channel'
 import { readKnownRuntimeHostIds } from './catalog/runtime-known-host-ids'
@@ -201,30 +198,7 @@ export async function startSavedRuntimeEnvironments(
   })
   removedServers = reconciler
   retireRemovedHosts = () => retireStateOfRemovedEnvironments(store)
-  setManagedOrcadPairingRepairedListener(invalidateRuntimeEnvironmentTransport)
-  setRefusedPairingHandlers({
-    recover: async (environmentId) => {
-      const { recoverRefusedManagedPairing } =
-        await import('./pairing/runtime-environment-managed-pairing-refusal')
-      return await recoverRefusedManagedPairing(getUserDataPath(), environmentId)
-    },
-    sharedControl: async (environmentId, refusedPairingKey) => {
-      const { handleManagedSharedControlRefusal } =
-        await import('./pairing/runtime-environment-managed-pairing-refusal')
-      return await handleManagedSharedControlRefusal(
-        getUserDataPath(),
-        environmentId,
-        refusedPairingKey
-      )
-    },
-    connectRequested: (environmentId) =>
-      forgetManagedOrcadAutomaticFailures(getUserDataPath(), environmentId)
-  })
-  setSharedControlSshTunnelPreparation(async (environmentId) => {
-    const { reopenSshTunnelBeforeControlDial } =
-      await import('./managed-orcad/runtime-environment-control-tunnel')
-    await reopenSshTunnelBeforeControlDial(getUserDataPath(), environmentId)
-  })
+  installManagedServerRecovery(getUserDataPath, invalidateRuntimeEnvironmentTransport)
   const launchReady = (async () => {
     await hostInitialization
     await holdLaunchReconnectOptOuts(store.getSshTargets?.() ?? [])
