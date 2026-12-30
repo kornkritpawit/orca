@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Packs one target's qualified template slot, its pinned Node and a launcher into the server-only
 // tarball `orca serve` runs from on hosts without the desktop app.
-//   node pack-orcad-server-artifact.mjs --template out/orcad-template --target linux-x64-glibc [--out-dir out/orca-server]
+//   node pack-orcad-server-artifact.mjs --template out/orcad-template --target linux-x64-glibc [--out-dir out/orca-server] [--web-client out/web]
 import { createHash } from 'node:crypto'
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
+  existsSync,
   linkSync,
   mkdirSync,
   readFileSync,
@@ -285,7 +287,9 @@ export async function packOrcaServerArtifact({
   templateDir,
   target,
   outDir,
-  expectedRuntime = null
+  expectedRuntime = null,
+  /** A built browser client for the server to serve; left out by default, for its size. */
+  webClientDir = null
 }) {
   // A dark build's template must never ship as a server either.
   assertNotDarkBuild([templateDir])
@@ -302,6 +306,12 @@ export async function packOrcaServerArtifact({
     standalone,
     bunVersion
   } = stageSlot(templateDir, target, join(staging, SLOT_DIR), expectedRuntime)
+  if (webClientDir) {
+    if (!existsSync(join(webClientDir, 'web-index.html'))) {
+      throw new Error('--web-client has no web-index.html; run pnpm build:web')
+    }
+    cpSync(webClientDir, join(staging, 'out', 'web'), { recursive: true })
+  }
   const launcher = join(staging, ...LAUNCHER.split('/'))
   mkdirSync(dirname(launcher), { recursive: true })
   if (standalone) {
@@ -374,11 +384,13 @@ if (isDirectInvocation(import.meta.url, process.argv[1])) {
   if (expectedRuntime && expectedRuntime !== 'standalone-bun' && expectedRuntime !== 'node') {
     throw new Error(`--expected-runtime must be "standalone-bun" or "node", got ${expectedRuntime}`)
   }
+  const webClientDir = argument(process.argv, '--web-client')
   const result = await packOrcaServerArtifact({
     templateDir: resolve(templateDir),
     target,
     outDir: resolve(argument(process.argv, '--out-dir') ?? join(root, 'out', 'orca-server')),
-    expectedRuntime
+    expectedRuntime,
+    webClientDir: webClientDir && resolve(webClientDir)
   })
   process.stdout.write(`${JSON.stringify(result)}\n`)
 }
