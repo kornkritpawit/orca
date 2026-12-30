@@ -2,14 +2,12 @@
 // can stop idle while the window is away. On losing contact its hosts stop being followed; on
 // regaining it the list is read again (a read of the machine itself, which never wakes a host)
 // before anything automatic reaches them, so a reconnect never wakes an idle-stopped host.
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { runtimeEnvironmentById } from '@/runtime/hosts/runtime-environment-catalog-index'
 import type { AppState } from '@/store/types'
 import {
   isEphemeralVmRuntimeEnvironment,
   isWslHostRuntimeEnvironment
 } from '#shared/remote-runtime/host-catalog/runtime-environments'
-import { lastVerifiedRuntimeStatus } from '#shared/remote-runtime/host-status/runtime-host-status'
 import {
   markRelayedWslMachineUnverified,
   noteRelayedWslMachineContactRegained,
@@ -18,18 +16,12 @@ import {
 } from '#shared/remote-runtime/relay/relayed-wsl-hosts'
 
 export function canRelayWslHosts(
-  state: Pick<AppState, 'runtimeEnvironments' | 'runtimeStatusByEnvironmentId'>,
-  id: string,
-  entry = state.runtimeStatusByEnvironmentId.get(id)
+  state: Pick<AppState, 'runtimeEnvironments'>,
+  id: string
 ): boolean {
   const machine = runtimeEnvironmentById(state.runtimeEnvironments, id)
-  const platform = lastVerifiedRuntimeStatus(entry)?.hostPlatform
   return (
-    !!machine &&
-    // Only Windows runs WSL, but a browser's one server may also share SSH hosts, whatever its OS.
-    (!platform || platform === 'win32' || isWebClientLocation()) &&
-    !isWslHostRuntimeEnvironment(machine) &&
-    !isEphemeralVmRuntimeEnvironment(machine)
+    !!machine && !isWslHostRuntimeEnvironment(machine) && !isEphemeralVmRuntimeEnvironment(machine)
   )
 }
 
