@@ -9294,9 +9294,7 @@
           "confirmHost": "On {{host}}.",
           "confirmPermanent": "This cannot be undone.",
           "failed": "Could not delete skills",
-          "hostUnavailable": "Could not reach the selected machine. Refresh and try again.",
           "hostUnresolved": "Still finding the machine that owns these skills.",
-          "hostUpdateRequired": "Update Orca on the selected machine to delete skills.",
           "nothingOne": "That skill cannot be deleted from here.",
           "placementSummaryParts": "Removes {{parts}} across {{roots}}.",
           "placementJoin": " and ",
@@ -19002,6 +19000,13 @@
             "createInProgress": "Create PR in progress...",
             "workspaceHostUnresolved": "The workspace host is unresolved. Refresh the workspace and retry.",
             "branchDiscoveryFailed": "Branch discovery failed."
+          },
+          "PullRequestCreateForm": {
+            "baseBranch": "Base branch, {{value0}}",
+            "pushAndCreateDraft": "Push & Create Draft {{value0}}",
+            "createDraft": "Create Draft {{value0}}",
+            "generate": "Generate title and description",
+            "stop": "Stop generating title and description"
           }
         }
       },
@@ -37205,7 +37210,9 @@
       "stopped": "Stopped. Start it in Orca on {{machine}}"
     },
     "relayedSsh": {
-      "unreachable": "{{machine}} can’t reach {{host}} right now. Connect it in SSH settings on {{machine}}, then try again."
+      "unreachable": "{{machine}} can’t reach {{host}} right now. Connect it in SSH settings on {{machine}}, then try again.",
+      "needsUpdate": "Orca on {{host}} is too old to open from here. Reconnect the host on {{machine}} to update it.",
+      "unlisted": "SSH host on {{machine}}"
     }
   },
   "shell": {
@@ -37849,24 +37856,32 @@
     "title": "Move Tab to Workspace",
     "description": "Choose a workspace on the same host."
   },
+  "pullRequestSidebar": {
+    "checksPassed": "{{count}} passed",
+    "couldNotLoadChecks": "Couldn't load checks",
+    "loadingChecks": "Loading checks",
+    "noChecksYet": "No checks yet",
+    "openOnProvider": "Open on {{provider}}"
+  },
+  "ssh": {
+    "serverProject": {
+      "shareFailed": "Couldn’t share this SSH host.",
+      "notShared": "Share this host to open its projects here. Every desktop and browser paired to this Orca can then use it, with your access to it.",
+      "sharing": "Sharing…",
+      "share": "Share host",
+      "shareHostFirst": "This SSH host isn’t shared with paired devices. Share it and connect it, then try again.",
+      "updateHostFirst": "Orca on this SSH host is too old to open from here. Reconnect the host to update it, then try again."
+    },
+    "hostForm": {
+      "shareWithPairedDevices": "Share with paired devices",
+      "shareWithPairedDevicesHelp": "Lets desktops and browsers paired to this Orca open this host’s projects and terminals, with your access to it."
+    }
+  },
   "projects": {
     "add": {
       "serverSshHost": {
         "description": "Git repository or folder on a host this server connects to"
       }
-    }
-  },
-  "ssh": {
-    "hostForm": {
-      "shareWithPairedDevices": "Share with paired devices",
-      "shareWithPairedDevicesHelp": "Lets desktops and browsers paired to this Orca open this host’s projects and terminals, with your access to it."
-    },
-    "serverProject": {
-      "shareHostFirst": "This SSH host isn’t shared with paired devices. Share it and connect it, then try again.",
-      "shareFailed": "Couldn’t share this SSH host.",
-      "notShared": "Share this host to open its projects here. Every desktop and browser paired to this Orca can then use it, with your access to it.",
-      "sharing": "Sharing…",
-      "share": "Share host"
     }
   }
 }

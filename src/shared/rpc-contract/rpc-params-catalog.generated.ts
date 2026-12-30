@@ -1110,7 +1110,8 @@ import {
   HostedReviewCreate,
   HostedReviewCreationEligibility,
   HostedReviewDetectProvider,
-  HostedReviewForBranch
+  HostedReviewForBranch,
+  HostedReviewProperties
 } from './source-control/hosted-review-params'
 import {
   DictationChunk,
@@ -1128,6 +1129,7 @@ import {
   SshConnect,
   SshTarget,
   SshTargetAdd,
+  SshTargetSharing,
   SshTargetUpdate
 } from './ssh/ssh-params'
 import {
@@ -2255,6 +2257,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'hostedReview.detectProvider': HostedReviewDetectProvider,
   'hostedReview.forBranch': HostedReviewForBranch,
   'hostedReview.getCreationEligibility': HostedReviewCreationEligibility,
+  'hostedReview.properties': HostedReviewProperties,
   'jira.addIssueComment': IssueCommentOfJiraParams,
   'jira.attachmentImage': AttachmentImage,
   'jira.cancelGenerateIssueSummary': CancelGenerateIssueSummary,
@@ -2670,6 +2673,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'ssh.listTargetSummaries': null,
   'ssh.listTargets': null,
   'ssh.removeTarget': SshTarget,
+  'ssh.setTargetSharing': SshTargetSharing,
   'ssh.updateTarget': SshTargetUpdate,
   'stats.summary': null,
   'status.get': StatusGetParams,
