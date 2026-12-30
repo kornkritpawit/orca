@@ -364,7 +364,7 @@ A browser paired with a server can open projects on the SSH hosts that server co
 
 Sharing is off until you turn it on for a host. Once on, every browser paired with the server can open terminals and files on that host with the SSH account's access. Turning it off ends their open sessions.
 
-The server must run the desktop app's server, because the default `orcad` can't manage SSH hosts yet. On Linux without a display, start it with `ORCA_SERVE_RUNTIME=electron orca-ide serve` and have `xvfb` installed.
+A server without a window can't ask for a password or passphrase, so the host must accept a key or an SSH agent. The first connection downloads Node.js from `nodejs.org` to install on the host.
 
 ### A Mac reached only over SSH
 
