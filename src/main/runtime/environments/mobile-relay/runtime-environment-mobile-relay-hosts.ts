@@ -2,9 +2,6 @@ import {
   pairedRuntimeBrowserClientHostId,
   pairedRuntimeBrowserClientHostsPage
 } from '../../../browser/client-hosts/lifecycle/paired-runtime-browser-client-host-state'
-import { withExactEnvironmentLookups } from '#shared/remote-runtime/host-store/runtime-environment-exact-lookups'
-import { callRuntimeEnvironment } from '../requests/runtime-environment-transport-routing'
-import { relayedCallPreparation } from './relayed-call-preparation'
 import type { MobileDesktopRelayHosts } from '../../mobile-desktop-relay/mobile-desktop-relay-hosts'
 import {
   getWslHostService,
@@ -61,28 +58,6 @@ export function createRuntimeEnvironmentMobileRelayHosts(
         (entry.reach !== null || sshTargetIdSharedWithClients(entry.environment) !== null)
       )
     },
-    // The relayed client decides which server versions it supports.
-    call: (host, method, params, options) =>
-      withExactEnvironmentLookups(() =>
-        callRuntimeEnvironment(
-          userDataPath,
-          host.environmentId,
-          method,
-          params,
-          options?.timeoutMs,
-          options?.expected?.pairingRevision,
-          undefined,
-          {
-            relayed: true,
-            preparation: relayedCallPreparation({ audience: options?.audience }),
-            ...(options?.background ? { background: true } : {}),
-            ...(options?.signal ? { signal: options.signal } : {}),
-            ...(options?.expected?.runtimeId
-              ? { expectedEnvironmentRuntimeId: options.expected.runtimeId }
-              : {})
-          }
-        )
-      ),
     enforceUpdaterPolicy: async ({ host, method, params, signal }) => {
       const { dispatchRemoteServerUpdaterPolicy } =
         await import('../connectivity/remote-server-updater-policy-gate')

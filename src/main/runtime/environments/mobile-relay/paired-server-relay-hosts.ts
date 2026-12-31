@@ -192,6 +192,7 @@ export function createPairedServerRelayHosts(options: {
         callOptions?.expected?.pairingRevision,
         undefined,
         {
+          relayed: true,
           preparation: relayedCallPreparation({ audience: callOptions?.audience }),
           ...(callOptions?.background ? { background: true } : {}),
           ...(callOptions?.signal ? { signal: callOptions.signal } : {}),
