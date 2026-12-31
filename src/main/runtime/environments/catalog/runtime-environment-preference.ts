@@ -75,6 +75,9 @@ type SharedRegistryWatch = {
   watch: ReturnType<typeof watchFileAcrossReplacement>
   listeners: Set<() => void>
   stopSweep: () => void
+  /** A deferred watch takes its first snapshot later; writes before it fire no change. */
+  seeded: boolean
+  seedListeners: Set<() => void>
 }
 
 const sharedRegistryWatches = new Map<string, SharedRegistryWatch>()
@@ -84,7 +87,7 @@ export function watchRuntimeEnvironmentRegistry(
   userDataPath: string,
   onChanged: () => void,
   owner: string,
-  options?: { deferInitialBind?: boolean }
+  options?: { deferInitialBind?: boolean; onSeeded?: () => void }
 ): () => void {
   const storePath = getEnvironmentStorePath(userDataPath)
   const key = `${options?.deferInitialBind ? 'deferred' : 'immediate'}:${storePath}`
@@ -109,6 +112,8 @@ export function watchRuntimeEnvironmentRegistry(
       }, delay)
       sweep.unref?.()
     }
+    const seedListeners = new Set<() => void>()
+    const deferInitialBind = options?.deferInitialBind === true
     const watch = watchFileAcrossReplacement(
       storePath,
       () => {
@@ -118,10 +123,26 @@ export function watchRuntimeEnvironmentRegistry(
         }
       },
       (error) => console.warn(`[runtime-environments] ${owner} watch failed:`, error),
-      options
+      {
+        deferInitialBind,
+        onSeeded: () => {
+          created.seeded = true
+          for (const seedListener of seedListeners) {
+            seedListeners.delete(seedListener)
+            seedListener()
+          }
+        }
+      }
     )
     scheduleSweep()
-    shared = { watch, listeners, stopSweep: () => clearInterval(sweep) }
+    const created: SharedRegistryWatch = {
+      watch,
+      stopSweep: () => clearInterval(sweep),
+      listeners,
+      seeded: !deferInitialBind,
+      seedListeners
+    }
+    shared = created
     sharedRegistryWatches.set(key, shared)
   }
   const listener = (): void => {
@@ -133,12 +154,34 @@ export function watchRuntimeEnvironmentRegistry(
   }
   shared.listeners.add(listener)
   let closed = false
+  const onSeeded = options?.onSeeded
+  const seedListener = onSeeded
+    ? (): void => {
+        // A subscriber that left before its queued call runs is not told.
+        if (closed) {
+          return
+        }
+        try {
+          onSeeded()
+        } catch (error) {
+          console.warn(`[runtime-environments] ${owner} registry seed listener failed:`, error)
+        }
+      }
+    : null
+  if (seedListener && shared.seeded) {
+    queueMicrotask(seedListener)
+  } else if (seedListener) {
+    shared.seedListeners.add(seedListener)
+  }
   return () => {
     if (closed) {
       return
     }
     closed = true
     shared.listeners.delete(listener)
+    if (seedListener) {
+      shared.seedListeners.delete(seedListener)
+    }
     if (shared.listeners.size === 0 && sharedRegistryWatches.get(key) === shared) {
       sharedRegistryWatches.delete(key)
       shared.stopSweep()

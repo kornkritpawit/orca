@@ -11,9 +11,10 @@ import type {
 
 /** Keep runtime SSH access free of Electron imports from ipc/ssh.ts. Resolve callbacks on each call because handler registration may replace the manager. */
 
-/** orcad has no SSH stack yet still advertises ssh.target-management.v1, so clients show this. */
+/** A server another Orca installed (on an SSH host or in WSL) runs no SSH stack yet still advertises
+ *  ssh.target-management.v1, so clients show this. */
 export const SSH_TARGET_MANAGEMENT_UNSERVED_MESSAGE =
-  "This Orca server runs without the desktop app, so it can't manage SSH hosts yet."
+  "Another Orca installed this server, so it doesn't manage SSH hosts. Add them on that Orca."
 
 export class SshTargetManagementUnservedError extends Error {
   constructor() {

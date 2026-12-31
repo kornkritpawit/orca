@@ -7,7 +7,6 @@ import {
   type KnownRuntimeEnvironment,
   getPreferredPairedRuntimeConnection
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { recordRuntimeEnvironmentUsage } from '../../../../shared/remote-runtime/host-store/runtime-environment-usage-record'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { subscribeRemoteRuntimeTransport } from '../../../../shared/remote-runtime/requests/remote-runtime-subscription-transport'
@@ -22,6 +21,7 @@ import {
   socketProvenRevisionFailure
 } from './runtime-environment-revision-guard'
 import { supportsSharedControl } from '../connections/runtime-environment-shared-control-support'
+import { resolveExactEnvironment } from '../catalog/runtime-environment-exact-id'
 import { sendRemoteRuntimeSharedControlRequestAbortable } from './runtime-environment-abortable-requests'
 import {
   getRemoteRuntimeSharedControlDiagnostics,
@@ -83,6 +83,7 @@ export function executeSupportRoutedCall(
     expectedPairingRevision?: number
     expectedRuntimeId?: string
     recordUsage?: false
+    exactId?: true
   }
 ): Promise<RuntimeRpcResponse<unknown>> {
   return routeRuntimeEnvironmentCallBySupport({
@@ -92,6 +93,7 @@ export function executeSupportRoutedCall(
     timeoutMs: args.timeoutMs,
     expectedPairingRevision: args.expectedPairingRevision,
     expectedRuntimeId: args.expectedRuntimeId,
+    ...(args.exactId ? { exactId: args.exactId } : {}),
     signal: args.signal,
     supported: (route) =>
       args.expectedRuntimeId !== undefined
@@ -195,6 +197,8 @@ export async function routeRuntimeEnvironmentCallBySupport(args: {
   expectedPairingRevision?: number
   /** The caller's request was shaped for this runtime; a replacement must never receive it. */
   expectedRuntimeId?: string
+  /** A relayed call: the retry never lands on a server merely named like this one's id. */
+  exactId?: true
   signal?: AbortSignal
   supported: (route: SupportRoute) => Promise<RuntimeRpcResponse<unknown>>
   unsupported: (route: SupportRoute) => Promise<RuntimeRpcResponse<unknown>>
@@ -239,7 +243,7 @@ export async function routeRuntimeEnvironmentCallBySupport(args: {
       }
       return response
     }
-    environment = await resolveEnvironment(args.userDataPath, environment.id)
+    environment = await resolveExactEnvironment(args.userDataPath, environment.id, args.exactId)
   }
   return runtimeEnvironmentChangedFailure(environment, args.method)
 }
