@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Points app updates at this fork. Run in CI only, so the source stays identical to upstream and merges cleanly.
+import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const [owner, repo] = (process.argv[2] ?? '').split('/')
@@ -7,35 +8,44 @@ if (!/^[\w.-]+$/.test(owner ?? '') || !/^[\w.-]+$/.test(repo ?? '')) {
   throw new Error('Usage: use-fork-updates.mjs <owner>/<repo>')
 }
 
-const replacements = [
-  [
-    'src/main/updater/releases/updater-release-feed-fetch.ts',
-    'https://github.com/stablyai/orca/releases.atom',
-    `https://github.com/${owner}/${repo}/releases.atom`
-  ],
-  [
-    'src/main/updater/releases/updater-release-feed-fetch.ts',
-    String.raw`github\.com\/stablyai\/orca\/releases`,
-    String.raw`github\.com\/${owner}\/${repo}\/releases`
-  ],
-  [
-    'src/main/updater/releases/updater-release-readiness.ts',
-    'https://github.com/stablyai/orca/releases/download',
-    `https://github.com/${owner}/${repo}/releases/download`
-  ],
-  ['config/electron-builder.config.cjs', "owner: 'stablyai',", `owner: '${owner}',`],
-  ['config/electron-builder.config.cjs', "devChannelRepo ?? 'orca'", `devChannelRepo ?? '${repo}'`]
-]
+// Written plainly in URLs and with escaped slashes in the patterns that check them.
+const OFFICIAL = String.raw`stablyai(\\)?/orca(\\)?/releases`
 
-for (const [file, from, to] of replacements) {
-  const source = readFileSync(file, 'utf8')
-  // An upstream rename must stop the build; otherwise the app would update back to the official one.
-  if (source.split(from).length !== 2) {
-    throw new Error(`Expected exactly one "${from}" in ${file}`)
+function filesNamingOfficialReleases() {
+  const result = spawnSync('git', ['grep', '-lE', OFFICIAL, '--', 'src', ':!*.test.*'], {
+    encoding: 'utf8'
+  })
+  // git grep exits 1 when nothing matches.
+  if (result.status !== 0 && result.status !== 1) {
+    throw new Error(`git grep failed: ${result.stderr}`)
   }
+  return result.stdout.split('\n').filter(Boolean)
+}
+
+const files = filesNamingOfficialReleases()
+if (!files.some((file) => file.startsWith('src/main/updater/'))) {
+  throw new Error('Found no update addresses; upstream moved them')
+}
+for (const file of files) {
   writeFileSync(
     file,
-    source.replace(from, () => to)
+    readFileSync(file, 'utf8')
+      .replaceAll('stablyai/orca/releases', () => `${owner}/${repo}/releases`)
+      .replaceAll('stablyai\\/orca\\/releases', () => `${owner}\\/${repo}\\/releases`)
   )
 }
-console.log(`[shared-hosts] updates come from ${owner}/${repo}`)
+
+const config = 'config/electron-builder.config.cjs'
+const source = readFileSync(config, 'utf8')
+const published = source
+  .replace("owner: 'stablyai',", () => `owner: '${owner}',`)
+  .replace("devChannelRepo ?? 'orca'", () => `devChannelRepo ?? '${repo}'`)
+writeFileSync(config, published)
+
+if (filesNamingOfficialReleases().length > 0 || published.includes("owner: 'stablyai'")) {
+  throw new Error('The app would still update to the official release')
+}
+if (!published.includes(`owner: '${owner}'`)) {
+  throw new Error(`Found no publish owner in ${config}`)
+}
+console.log(`[shared-hosts] updates come from ${owner}/${repo} (${files.length} files)`)
