@@ -92,7 +92,9 @@ export class LoadedCohortMigrationOperations {
         settings: {
           ...state.settings,
           experimentalUnifiedSidebar: NEW_PROFILE_COHORT_SEEDS.experimentalUnifiedSidebar,
-          unifiedSidebarView: NEW_PROFILE_COHORT_SEEDS.unifiedSidebarView
+          unifiedSidebarView: NEW_PROFILE_COHORT_SEEDS.unifiedSidebarView,
+          showThreadsSection: NEW_PROFILE_COHORT_SEEDS.showThreadsSection,
+          sidebarSectionsIntro: NEW_PROFILE_COHORT_SEEDS.sidebarSectionsIntro
         }
       }
     }

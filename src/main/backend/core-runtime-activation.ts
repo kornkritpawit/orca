@@ -290,7 +290,8 @@ export async function activateBackendRuntime(
     await import('../orcad/host-runtime/orcad-paired-environment-options')
   const pairedEnvironments = createOrcadPairedEnvironmentOptions(
     host.desktopProfile ? null : { userDataPath: runtimeUserDataPath, store: profileStore },
-    host.desktopPairing?.onEnvironmentVerified
+    host.desktopPairing?.onEnvironmentVerified,
+    host.relayPhonesToSavedServers
   )
   // A headless host runs its connectors and automations from startup.
   await (await import('../runtime/construction/bot-subsystems-slot')).loadBotSubsystems()
@@ -414,7 +415,7 @@ export async function activateBackendRuntime(
   const bindHost = host.desktopProfile ? null : resolveOrcadBindHost(host.options.bind)
   const rpc = createOrcadRuntimeRpcServer(runtime, runtimeUserDataPath, host.options, bindHost)
   host.installMobileListeners?.(rpc)
-  pairedEnvironments.bindRpc(rpc)
+  registerCleanup(pairedEnvironments.bindRpc(rpc, runtime.parts.events.mobileNotifications))
   host.desktopPairing?.bindDesktopPairing(runtime, profileStore, rpc)
   runtime.parts.tabs.setAgentSenderPeerKey(() => rpc.getE2EEPublicKey())
   const callPluginDesktop = host.callPluginDesktop
@@ -441,9 +442,9 @@ export async function activateBackendRuntime(
   // Stop RPC before cleanup can tear down writers and runtime state.
   registerCleanup(() => rpc.stop())
   clearRuntimeMetadataAtStop(runtimeUserDataPath, runtime.parts.host.getRuntimeId())
-  if (host.startDesktopConnections) {
-    await host.startDesktopConnections(runtime, profileStore, connector.lifetime)
-  }
+  await host.startDesktopConnections?.(runtime, profileStore, connector.lifetime)
+  const stopSsh = isDesktop ? null : await host.startSsh?.(runtime, profileStore)
+  registerCleanup(() => stopSsh?.())
   if (host.hasSavedTabWindows) {
     runtime.parts.window.windowOwnership.expectInitialRestore()
   }

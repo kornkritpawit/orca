@@ -33,7 +33,10 @@ import {
   orcadServeArgs,
   type ServeOrcaAppArgs
 } from '#shared/remote-runtime/serve-supervisor/orcad-serve-argv'
-import { ORCA_SERVE_APPIMAGE_ENV } from '#shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+import {
+  ORCA_SERVE_APPIMAGE_ENV,
+  ORCAD_TEMPLATE_PATH_ENV
+} from '#shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 import { SPEECH_RECOGNIZER_DIR_ENV } from '#shared/speech/native-recognizer/speech-recognizer-package'
 import {
   ORCA_SERVE_CANDIDATE_TXN_ENV,
@@ -134,6 +137,7 @@ export function orcadServeProcessSpec(
     // Always set: a value inherited from an Orca terminal would name another install's copy.
     [SPEECH_RECOGNIZER_DIR_ENV]: speechRecognizerDir ?? '',
     [ORCA_SERVE_APPIMAGE_ENV]: appImagePath ?? '',
+    ...(selection.templateDir ? { [ORCAD_TEMPLATE_PATH_ENV]: selection.templateDir } : {}),
     // A service manager restarts this server, so it must not run terminals that die with it.
     [ORCA_SERVE_SUPERVISED_ENV]: args.supervise === true ? '1' : '0',
     // The child clears both on start, so nothing it launches inherits this supervisor.

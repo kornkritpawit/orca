@@ -4,6 +4,7 @@ import { access, chmod, copyFile, mkdir, readFile, rm, utimes, writeFile } from 
 import { dirname, join } from 'node:path'
 import { removeTree } from '#shared/file-write/windows-transient-lock-removal'
 import { renameFileWithWindowsRetryAsync } from '#shared/file-write/windows-retry-file-operations'
+import { ORCAD_TEMPLATE_PATH_ENV } from '#shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { waitForPromiseWithSignal } from '#shared/concurrency/abort-signal-reason'
 import {
@@ -270,8 +271,9 @@ async function verifyTemplateMarkers(
 
 export function getOrcadTemplateCandidates(): string[] {
   const candidates: string[] = []
-  if (process.env.ORCA_ORCAD_TEMPLATE_PATH) {
-    candidates.push(process.env.ORCA_ORCAD_TEMPLATE_PATH)
+  const configured = process.env[ORCAD_TEMPLATE_PATH_ENV]
+  if (configured) {
+    candidates.push(configured)
   }
   if (process.resourcesPath) {
     candidates.push(join(process.resourcesPath, 'orcad-template'))

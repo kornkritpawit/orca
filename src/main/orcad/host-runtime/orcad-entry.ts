@@ -29,6 +29,9 @@ export async function startOrcad(options: OrcadOptions = {}): Promise<OrcadHandl
     options,
     prepareCliLauncher: prepareOrcadCliLauncher,
     prepareSecrets: prepareOrcadSecretStoreAndMigrate,
-    runQuitHandlers: runOrcadQuitHandlers
+    runQuitHandlers: runOrcadQuitHandlers,
+    relayPhonesToSavedServers: true,
+    startSsh: async (runtime, store) =>
+      (await import('./orcad-ssh-hosts')).startOrcadSsh(runtime, store)
   })
 }

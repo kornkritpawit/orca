@@ -1,6 +1,7 @@
 import process from 'node:process'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { ExecutionHostPushCoverage } from '../../runtime/push/push-burst-slots'
+import { executionHostPushCoverage } from '../../notifications/execution-host-push-coverage'
 import { DesktopPushService } from '../../runtime/push/desktop-push-service'
 import { resolvePushGatewayOrigin } from '../../runtime/push/push-gateway-origin'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -15,7 +16,7 @@ export function startOrcadDesktopPushService(
   const pushService = DesktopPushService.create({
     runtime,
     runtimeRpc,
-    coverage,
+    coverage: coverage ?? executionHostPushCoverage,
     gatewayUrl: resolvePushGatewayOrigin(process.env, getAppEnvironment().isPackaged())
   })
   pushService?.start()

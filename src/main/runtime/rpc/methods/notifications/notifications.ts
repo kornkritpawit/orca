@@ -97,7 +97,7 @@ export const NOTIFICATION_METHODS = [
         emit({
           type: 'ready',
           subscriptionId,
-          epoch: runtime.parts.events.mobileNotifications.getEpoch()
+          ...runtime.parts.events.mobileNotifications.getPosition()
         })
       })
     }
