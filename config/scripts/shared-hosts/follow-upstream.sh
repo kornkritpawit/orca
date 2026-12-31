@@ -21,7 +21,7 @@ tell() {
 release_tag() { gh release view --repo "$1" --json tagName --jq .tagName 2>/dev/null || true; }
 
 ask_codex() { # prompt file
-  codex exec --model "$CODEX_MODEL" --config "model_reasoning_effort=\"$CODEX_EFFORT\"" \
+  codex exec --model "$CODEX_MODEL" --effort "$CODEX_EFFORT" \
     --sandbox workspace-write --ephemeral --cd "$PWD" - < "$1" >> "$log.codex" 2>&1
 }
 
