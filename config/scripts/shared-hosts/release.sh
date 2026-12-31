@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Drafts a release of the current commit: Windows and Linux from GitHub, the Mac app from this Mac.
-# Nobody can see a draft until it is published by hand.
-# release.sh <owner/repo>
+# Publishes a release of the current commit: Windows and Linux from GitHub, the Mac app from this Mac.
+# Needs ORCA_E2E_SSH, because nothing is published before the built apps pass e2e.sh.
+# release.sh <owner/repo> [--draft]
 set -euo pipefail
+main() {
+: "${ORCA_E2E_SSH:?set ORCA_E2E_SSH, see follow-upstream.env.example}"
 fork=$1
+keep_draft=${2:-}
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$(git rev-parse --show-toplevel)"
 commit=$(git rev-parse HEAD)
@@ -37,10 +40,26 @@ for system in linux windows; do
 done
 find "$out/linux" "$out/windows" -type f -exec mv {} "$out/" \;
 rm -r "$out/linux" "$out/windows"
+mkdir -p "$out/check"
+ditto -x -k "$mac" "$out/check"
+
+node "$here/smoke.mjs" "$out/check/Orca.app/Contents/MacOS/Orca"
+rm -r "$out/check"
+"$here/e2e.sh" "$(ls "$out"/*.rpm)" "$mac"
 
 cd "$out"
 shasum -a 256 -- *.zip *.rpm *.exe > SHA256SUMS
 notes="Orca ${tag#v} with SSH hosts shared through a hub. Unsigned builds. Built from $commit."
-gh release create "$tag" --repo "$fork" --target "$commit" --draft --prerelease \
+# Uploaded as a draft first, so no app ever finds a release with files missing.
+gh release create "$tag" --repo "$fork" --target "$commit" --draft \
   --title "Orca ${tag#v} (shared SSH hosts)" --notes "$notes" -- *
-echo "Drafted $tag on $fork; files are in $out"
+if [ "$keep_draft" = --draft ]; then
+  echo "Drafted $tag on $fork; files are in $out"
+else
+  gh release edit "$tag" --repo "$fork" --draft=false --latest
+  cd / && rm -rf "$out"
+  echo "Published $tag on $fork"
+fi
+}
+main "$@"
+exit

@@ -57,7 +57,7 @@ jobs:
 
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm cpio
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm cpio xvfb
 
       - uses: pnpm/setup@v2
         with:
@@ -133,6 +133,14 @@ jobs:
         run: |
           set -euo pipefail
           pnpm exec electron-builder --config config/electron-builder.config.cjs ${{ matrix.installer_args }} --prepackaged "$UNPACKED" --publish never
+
+      - name: Open the packaged app
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node config/scripts/shared-hosts/smoke.mjs "$UNPACKED/orca-ide" --no-sandbox
+          else
+            node config/scripts/shared-hosts/smoke.mjs "$UNPACKED/Orca.exe"
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
