@@ -8,6 +8,8 @@ UPSTREAM=stablyai/orca
 FORK=${ORCA_FORK:?set ORCA_FORK to owner/repo}
 STATE=${ORCA_FOLLOW_STATE:-$HOME/.local/state/orca-follow-upstream}
 CODEX_ROUNDS=${ORCA_CODEX_ROUNDS:-3}
+CODEX_MODEL=${ORCA_CODEX_MODEL:-gpt-6.3-astra}
+CODEX_EFFORT=${ORCA_CODEX_EFFORT:-max}
 # What decides how the app is built and published stays out of reach of an automatic merge.
 PROTECTED='^(\.github/|config/scripts/shared-hosts/|config/electron-builder|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'
 
@@ -19,7 +21,8 @@ tell() {
 release_tag() { gh release view --repo "$1" --json tagName --jq .tagName 2>/dev/null || true; }
 
 ask_codex() { # prompt file
-  codex exec --sandbox workspace-write --ephemeral --cd "$PWD" - < "$1" >> "$log.codex" 2>&1
+  codex exec --model "$CODEX_MODEL" --config "model_reasoning_effort=\"$CODEX_EFFORT\"" \
+    --sandbox workspace-write --ephemeral --cd "$PWD" - < "$1" >> "$log.codex" 2>&1
 }
 
 check_sources() {
@@ -108,6 +111,11 @@ main() {
     -m "Share a hub's SSH hosts, on Orca $version" ${conflicts:+-m "Codex resolved: $(echo "$conflicts" | tr '\n' ' ')"}
   pnpm --dir mobile install --frozen-lockfile
   ORCA_CODE_QUALITY_BASE=$official pnpm check:changed
+  if [ -n "${ORCA_HOLD_BEFORE_PUSH:-}" ]; then
+    echo held > "$STATE/$tag"
+    tell "Orca $version is merged and checked on $branch; read it, then push and run release.sh"
+    exit 0
+  fi
   git push --force-with-lease -u origin "$branch"
   config/scripts/shared-hosts/release.sh "$FORK"
   echo published > "$STATE/$tag"
