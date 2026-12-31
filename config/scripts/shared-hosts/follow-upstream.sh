@@ -106,7 +106,8 @@ main() {
   git add -A
   git -c user.name="${ORCA_GIT_NAME:?}" -c user.email="${ORCA_GIT_EMAIL:?}" commit -q \
     -m "Share a hub's SSH hosts, on Orca $version" ${conflicts:+-m "Codex resolved: $(echo "$conflicts" | tr '\n' ' ')"}
-  pnpm check:changed
+  pnpm --dir mobile install --frozen-lockfile
+  ORCA_CODE_QUALITY_BASE=$official pnpm check:changed
   git push --force-with-lease -u origin "$branch"
   config/scripts/shared-hosts/release.sh "$FORK"
   echo published > "$STATE/$tag"
