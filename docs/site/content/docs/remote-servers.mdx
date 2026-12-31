@@ -350,10 +350,11 @@ orca-ide pair --mobile --address 100.64.1.20
 
 It works the same against the desktop app, a foreground `orca serve`, or `orca serve service install`. Only the machine's own user can run it.
 
-A link from `orca pair` waits until a client uses it. Pass `--expires` to make an unused one stop working on its own:
+An unused access link expires after 60 minutes and a phone code after 10, the same as from the desktop app. Pass `--expires` to change that:
 
 ```bash
-orca pair --address 100.64.1.20 --expires 10m   # also 2h or 1h30m, up to 168h
+orca pair --address 100.64.1.20 --expires 10m     # also 2h or 1h30m, up to 168h
+orca pair --address 100.64.1.20 --expires never   # waits until it is used or replaced
 ```
 
 A client that pairs in time keeps its access until you revoke it. An unused link you made earlier keeps its own lifetime; add `--rotate` to retire it.

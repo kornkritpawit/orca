@@ -17,13 +17,14 @@ export const PairingCreateOfferParamsSchema = lazyZodSchema(() =>
       relay: z.boolean().optional(),
       grantDesktopControl: z.boolean().optional(),
       rotate: z.boolean().optional(),
-      /** How long the offer may wait for its first client; absent never expires. An older host
-       *  refuses the unknown field, so a link is never minted without the lifetime asked for. */
+      /** How long the offer may wait for its first client: absent takes the host's default, null
+       *  never expires. An older host refuses the field, so an asked-for lifetime is never dropped. */
       expiresInMs: z
         .number()
         .int()
         .min(PAIRING_OFFER_MIN_LIFETIME_MS)
         .max(PAIRING_OFFER_MAX_LIFETIME_MS)
+        .nullable()
         .optional(),
       /** The terminal `orca pair` ran in; one a paired client opened tags the offer with that client. */
       callerTerminalHandle: z.string().min(1).max(256).optional()

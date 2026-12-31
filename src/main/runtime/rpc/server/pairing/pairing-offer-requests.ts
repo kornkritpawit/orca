@@ -27,6 +27,7 @@ import {
   type PairingOfferUnavailable
 } from '../runtime-rpc-pairing-types'
 import { getWindowsDefaultRouteInterfaceNames } from './network/windows-default-route-interfaces'
+import { ownerOfferTtlMs } from './pairing-offer-expiry'
 
 export type PairingOfferServer = Pick<
   OrcaRuntimeRpcServer,
@@ -205,7 +206,7 @@ export async function createOwnerPairingOffer(
         // Relay stays an explicit opt-in here, as on the desktop.
         connectionMode: params.relay ? 'automatic' : 'local-only',
         rotate: params.rotate,
-        offerTtlMs: params.expiresInMs,
+        offerTtlMs: ownerOfferTtlMs(params.scope, params.expiresInMs),
         createdByDeviceId
       },
       lookup
@@ -242,7 +243,7 @@ export async function createOwnerPairingOffer(
       address: params.address,
       rotate: params.rotate,
       grants: params.grantDesktopControl ? ['desktop-control'] : [],
-      offerTtlMs: params.expiresInMs,
+      offerTtlMs: ownerOfferTtlMs(params.scope, params.expiresInMs),
       createdByDeviceId
     },
     lookup
