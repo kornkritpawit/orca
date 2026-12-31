@@ -1,6 +1,6 @@
 name: Shared Hosts Build
 
-# Builds this fork's desktop apps for all three systems. Keeps the files as short-lived artifacts and never publishes a release.
+# Builds this fork's Linux and Windows apps as short-lived artifacts; config/scripts/shared-hosts/release.sh adds the Mac app and drafts the release.
 on:
   push:
     branches: ['build/shared-ssh-hosts-*']
@@ -26,21 +26,19 @@ jobs:
             unpacked: dist/linux-unpacked
             dir_args: --linux dir --x64
             installer_args: --linux rpm --x64
-            files: dist/*.rpm
+            files: |
+              dist/*.rpm
+              dist/latest*.yml
           - name: windows
             os: windows-2022
             official: orca-windows-setup.exe
             unpacked: dist/win-unpacked
             dir_args: --win dir --x64
             installer_args: --win nsis --x64
-            files: dist/*.exe
-          - name: mac
-            os: macos-15
-            official: Orca-{0}-arm64-mac.zip
-            unpacked: dist/mac-arm64/Orca.app
-            dir_args: --mac dir --arm64
-            installer_args: ''
-            files: dist/*.zip
+            files: |
+              dist/*.exe
+              dist/*.blockmap
+              dist/latest*.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -71,7 +69,7 @@ jobs:
           package-manager-cache: false
 
       - name: Use external node-gyp to avoid pnpm's bundled copy
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         run: |
           npm install -g node-gyp@11.5.0
           echo "npm_config_node_gyp=$(npm root -g)/node-gyp/bin/node-gyp.js" >> "$GITHUB_ENV"
@@ -117,7 +115,6 @@ jobs:
           case "$RUNNER_OS" in
             Linux) rpm2cpio "$asset" | cpio -idm --quiet ;;
             Windows) 7z x -y -oouter "$asset" >/dev/null && 7z x -y -oapp "$(find outer -name 'app-64.7z')" >/dev/null ;;
-            macOS) ditto -x -k "$asset" . ;;
           esac
           rm "$asset"
           template="$(find . -type d -name orcad-template -print -quit)"
@@ -127,7 +124,6 @@ jobs:
         run: |
           set -euo pipefail
           resources="$UNPACKED/resources"
-          if [[ "$RUNNER_OS" == macOS ]]; then resources="$UNPACKED/Contents/Resources"; fi
           official="$OFFICIAL_RESOURCES"
           if [[ "$RUNNER_OS" == Windows ]]; then official="$(cygpath -m "$official")"; fi
           node config/scripts/shared-hosts/add-server-template.mjs "$official" "$resources"
@@ -136,13 +132,7 @@ jobs:
       - name: Make the installer
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            codesign --force --deep --sign - "$UNPACKED"
-            ditto -c -k --keepParent "$UNPACKED" "dist/Orca-shared-$version-arm64-mac.zip"
-          else
-            pnpm exec electron-builder --config config/electron-builder.config.cjs ${{ matrix.installer_args }} --prepackaged "$UNPACKED" --publish never
-          fi
+          pnpm exec electron-builder --config config/electron-builder.config.cjs ${{ matrix.installer_args }} --prepackaged "$UNPACKED" --publish never
 
       - uses: actions/upload-artifact@v7
         with:
