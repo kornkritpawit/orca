@@ -32,14 +32,17 @@ async function callerTerminal(
     : {}
 }
 
-/** Milliseconds in "10m", "2h" or "1h30m". */
-function parseOfferLifetime(raw: string): number {
+/** Milliseconds in "10m", "2h" or "1h30m"; null for "never". */
+function parseOfferLifetime(raw: string): number | null {
+  if (raw.trim().toLowerCase() === 'never') {
+    return null
+  }
   const match = /^(?:(\d+)h)?(?:(\d+)m)?$/i.exec(raw.trim())
   const ms = (Number(match?.[1] ?? 0) * 60 + Number(match?.[2] ?? 0)) * 60_000
   if (!match || ms < PAIRING_OFFER_MIN_LIFETIME_MS || ms > PAIRING_OFFER_MAX_LIFETIME_MS) {
     throw new RuntimeClientError(
       'invalid_argument',
-      '--expires takes a length like 10m, 2h or 1h30m, from 1m to 168h'
+      '--expires takes a length like 10m, 2h or 1h30m, from 1m to 168h, or never'
     )
   }
   return ms

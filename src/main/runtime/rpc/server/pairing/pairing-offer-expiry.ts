@@ -10,7 +10,7 @@ import type { RuntimePairingReach } from '../../../../../shared/remote-runtime/p
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
 
-// Desktop UI offers only; headless serve passes no TTL so its offers never expire.
+// The Desktop UI and `orca pair`; the link `orca serve` prints at startup passes no TTL and never expires.
 export const MOBILE_PAIRING_OFFER_TTL_MS = 10 * 60_000
 export const RUNTIME_PAIRING_OFFER_TTL_MS = 60 * 60_000
 // A phone mid-scan keeps the old offer while re-advertisement mints a fresh one.
@@ -23,6 +23,17 @@ export function pendingPairingOffers(
   seen: ReadonlySet<string>
 ): DeviceEntry[] {
   return devices.filter((d) => isPendingTokenRow(d) && d.scope === scope && !seen.has(d.deviceId))
+}
+
+/** The TTL `orca pair` mints with: what it asked for, else the Desktop UI's; undefined never expires. */
+export function ownerOfferTtlMs(
+  scope: DeviceScope,
+  expiresInMs: number | null | undefined
+): number | undefined {
+  if (expiresInMs === undefined) {
+    return scope === 'mobile' ? MOBILE_PAIRING_OFFER_TTL_MS : RUNTIME_PAIRING_OFFER_TTL_MS
+  }
+  return expiresInMs ?? undefined
 }
 
 /** Without a TTL only never-expiring offers are reused, so headless output never expires. With one,
