@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { WslHostWindowsDriveRefusal } from '#shared/remote-runtime/wsl-hosts/wsl-host-windows-drive-refusal'
 import type { AddRepoDialogEntryRequest, AddRepoDialogStep } from './add-repo-dialog-types'
@@ -12,6 +12,9 @@ function stepForEntryRequest(entryRequest: AddRepoDialogEntryRequest | null): Ad
   }
   if (entryRequest?.kind === 'browse-runtime') {
     return 'server-path'
+  }
+  if (entryRequest?.kind === 'server-ssh') {
+    return 'remote'
   }
   return 'add'
 }
@@ -32,6 +35,33 @@ export function useAddRepoEntryStepState(
     }
   }
   return [step, setStep]
+}
+
+/** Lists the server's SSH hosts once for a request that opens on them, after the host reset. */
+export function useOpenServerSshEntry({
+  isOpen,
+  entryRequest,
+  selectedHostId,
+  openRemoteStep
+}: {
+  isOpen: boolean
+  entryRequest: AddRepoDialogEntryRequest | null
+  selectedHostId: ExecutionHostId | null
+  openRemoteStep: () => Promise<void>
+}): void {
+  const openedIdRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!isOpen) {
+      openedIdRef.current = null
+    } else if (
+      entryRequest?.kind === 'server-ssh' &&
+      openedIdRef.current !== entryRequest.id &&
+      selectedHostId === entryRequest.hostId
+    ) {
+      openedIdRef.current = entryRequest.id
+      void openRemoteStep()
+    }
+  }, [entryRequest, isOpen, openRemoteStep, selectedHostId])
 }
 
 /** Applies an entry request's refusal or clone URL once, after the host reset that would erase it. */
