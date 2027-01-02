@@ -50,7 +50,6 @@ RPC
       python3 -c 'import json,sys; print(json.load(sys.stdin)["target"]["id"])')
     environment=$(rpc ssh.connect "{\"targetId\":\"$target\"}" |
       python3 -c 'import json,sys; print(json.load(sys.stdin)["state"]["managedServer"]["environmentId"])')
-    rpc ssh.setTargetSharing "{\"targetId\":\"$target\",\"shared\":true}" >/dev/null
     as_hub $app/resources/bin/orca-ide repo add --environment "$environment" --path /home/dev/project >/dev/null
     ;;
   link)
