@@ -30,6 +30,11 @@ export class MobileNotificationReplayBuffer {
     return this.epochId
   }
 
+  /** The last sequence live streams were told; held alerts are not told yet. */
+  get position(): number {
+    return this.heldFrom === undefined ? this.seq : this.heldFrom - 1
+  }
+
   record(
     event: MobileNotificationEvent,
     beforeRecord?: (seq: number) => boolean

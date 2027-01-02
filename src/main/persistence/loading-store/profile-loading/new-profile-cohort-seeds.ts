@@ -30,9 +30,11 @@ export const NEW_PROFILE_COHORT_SEEDS = {
   experimentalAppRail: DEFAULT_EXPERIMENTAL_SETTINGS.experimentalAppRail,
   experimentalActivityCenter: DEFAULT_EXPERIMENTAL_SETTINGS.experimentalActivityCenter,
   showPluginsButton: true,
-  experimentalUnifiedSidebar: true,
+  // This fork starts people with the create dialog and Bots, Workspaces and Threads in the sidebar.
+  experimentalUnifiedSidebar: false,
+  showThreadsSection: true,
   unifiedSidebarView: { workspaces: false, threadGroupBy: 'none' },
-  sidebarSectionsIntro: 'new',
+  sidebarSectionsIntro: 'dismissed',
   // For people who knew the old sidebar; an update never makes a new profile eligible.
   unifiedSidebarIntro: 'dismissed',
   showMobileButton: false,

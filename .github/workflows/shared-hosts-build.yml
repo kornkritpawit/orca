@@ -1,0 +1,151 @@
+name: Shared Hosts Build
+
+# Builds this fork's Linux and Windows apps as short-lived artifacts; config/scripts/shared-hosts/release.sh adds the Mac app and drafts the release.
+on:
+  push:
+    branches: ['build/shared-ssh-hosts-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shared-hosts-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository != 'stablyai/orca'
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-24.04
+            official: orca-ide-{0}.x86_64.rpm
+            unpacked: dist/linux-unpacked
+            dir_args: --linux dir --x64
+            installer_args: --linux rpm --x64
+            files: |
+              dist/*.rpm
+              dist/latest*.yml
+          - name: windows
+            os: windows-2022
+            official: orca-windows-setup.exe
+            unpacked: dist/win-unpacked
+            dir_args: --win dir --x64
+            installer_args: --win nsis --x64
+            files: |
+              dist/*.exe
+              dist/*.blockmap
+              dist/latest*.yml
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      NODE_OPTIONS: --max-old-space-size=4096
+      UNPACKED: ${{ matrix.unpacked }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm cpio xvfb
+
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Use external node-gyp to avoid pnpm's bundled copy
+        if: runner.os == 'Linux'
+        run: |
+          npm install -g node-gyp@11.5.0
+          echo "npm_config_node_gyp=$(npm root -g)/node-gyp/bin/node-gyp.js" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          bash .github/scripts/install-desktop-dependencies.sh
+          pnpm --dir mobile install --frozen-lockfile
+
+      - name: Take updates from this fork
+        run: node config/scripts/shared-hosts/use-fork-updates.mjs "$GITHUB_REPOSITORY"
+
+      - name: Build app
+        run: pnpm build:release
+
+      - name: Build the server for SSH hosts
+        run: pnpm run build:orcad
+        env:
+          ORCAD_OMIT_AGENT_BROWSER: '1'
+
+      - name: Package the app folder
+        run: |
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          version="$(node -p "require('./package.json').version")"
+          ORCA_LOCAL_BUILD_VERSION="$version" pnpm exec electron-builder --config config/electron-builder.config.cjs ${{ matrix.dir_args }} --publish never
+
+      - name: Download the matching official release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFFICIAL: ${{ matrix.official }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          asset="${OFFICIAL/\{0\}/$version}"
+          mkdir -p "$RUNNER_TEMP/official" && cd "$RUNNER_TEMP/official"
+          gh release download "v$version" --repo stablyai/orca --pattern "$asset"
+          expected="$(gh release view "v$version" --repo stablyai/orca --json assets --jq ".assets[] | select(.name == \"$asset\") | .digest")"
+          actual="sha256:$(openssl dgst -sha256 -r "$asset" | cut -d' ' -f1)"
+          if [[ -z "$expected" || "$expected" != "$actual" ]]; then
+            echo "::error::$asset does not match the checksum GitHub recorded"
+            exit 1
+          fi
+          case "$RUNNER_OS" in
+            Linux) rpm2cpio "$asset" | cpio -idm --quiet ;;
+            Windows) 7z x -y -oouter "$asset" >/dev/null && 7z x -y -oapp "$(find outer -name 'app-64.7z')" >/dev/null ;;
+          esac
+          rm "$asset"
+          template="$(find . -type d -name orcad-template -print -quit)"
+          echo "OFFICIAL_RESOURCES=$PWD/$(dirname "$template")" >> "$GITHUB_ENV"
+
+      - name: Add the server for SSH hosts to the app
+        run: |
+          set -euo pipefail
+          resources="$UNPACKED/resources"
+          official="$OFFICIAL_RESOURCES"
+          if [[ "$RUNNER_OS" == Windows ]]; then official="$(cygpath -m "$official")"; fi
+          node config/scripts/shared-hosts/add-server-template.mjs "$official" "$resources"
+          node -e "require('./config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs').verifyPackagedOrcadTemplate(process.argv[1])" "$resources"
+
+      - name: Make the installer
+        run: |
+          set -euo pipefail
+          pnpm exec electron-builder --config config/electron-builder.config.cjs ${{ matrix.installer_args }} --prepackaged "$UNPACKED" --publish never
+
+      - name: Open the packaged app
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node config/scripts/shared-hosts/smoke.mjs "$UNPACKED/orca-ide" --no-sandbox
+          else
+            node config/scripts/shared-hosts/smoke.mjs "$UNPACKED/Orca.exe"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-shared-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0

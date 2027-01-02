@@ -10,7 +10,14 @@ export const ORCAD_LOCAL_SERVE_SELECTION_FLAGS = {
 const RESULT_MARKER = 'ORCA_SERVE_RUNTIME'
 
 export type ServeRuntimeSelection =
-  | { kind: 'orcad'; runtime: string; entry: string; version: string }
+  | {
+      kind: 'orcad'
+      runtime: string
+      entry: string
+      version: string
+      /** The server files this app carries for other machines; orcad installs its SSH hosts from it. */
+      templateDir?: string
+    }
   /** `reason` is null when Electron was asked for explicitly, so nothing is printed. */
   | { kind: 'electron'; reason: string | null }
 
@@ -42,7 +49,8 @@ export function parseServeRuntimeSelection(output: string): ServeRuntimeSelectio
         kind: 'orcad',
         runtime: record.runtime,
         entry: record.entry,
-        version: record.version
+        version: record.version,
+        ...(typeof record.templateDir === 'string' ? { templateDir: record.templateDir } : {})
       }
     }
     if (record.kind === 'electron') {
